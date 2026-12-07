@@ -1,7 +1,7 @@
 :root {
     --deffont: monospace; /*default font*/
     --color1: #000000; /*text color*/
-    --color2: #FF9BD0; /*window color*/
+    --color2: #9BD0FF; /*window color, old #FF9BD0*/
     --color3: #000000; /*background color*/
   --inset:inset 1px 1px #FFFFFF86, inset -1px -1px #00000086;
   --insethover:inset 1px 1px #00000086, inset -1px -1px #FFFFFF86;
