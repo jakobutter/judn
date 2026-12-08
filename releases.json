@@ -1,5 +1,12 @@
 [
 
+{
+    "date": "2027XXXX",
+    "title": "Indigo at Heart",
+    "cover": "/img/gal/indigo2.png",
+    "window": "#808080",
+	"txt": "#A82EFF"
+  },
  {
     "date": "20261018",
     "title": "gm_anited v2",
