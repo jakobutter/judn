@@ -158,21 +158,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!("mediaSession" in navigator)) return;
 
       const mediaSession = navigator.mediaSession;
-      // Register transport actions independently of MediaMetadata support. Some
-      // mobile browsers expose mediaSession but not the MediaMetadata constructor.
       const handlers = {
         play,
         pause,
         previoustrack: previousTrack,
         nexttrack: nextTrack,
-        seekbackward: details => {
-          audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset || 10));
-        },
-        seekforward: details => {
-          const duration = audio.duration;
-          const nextTime = audio.currentTime + (details.seekOffset || 10);
-          audio.currentTime = Number.isFinite(duration) ? Math.min(duration, nextTime) : nextTime;
-        },
+        // Keep seek-to support for media-session scrubbers, but explicitly
+        // unregister seek-back/forward so mobile controls show track navigation
+        // rather than the default -10s/+10s actions.
+        seekbackward: null,
+        seekforward: null,
         seekto: details => {
           if (Number.isFinite(details.seekTime)) audio.currentTime = details.seekTime;
         }
