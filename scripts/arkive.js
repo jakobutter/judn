@@ -82,6 +82,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     window.setSong = setSong;
 
+    function previousTrack() {
+      setSong(currentIndex - 1);
+    }
+
+    function nextTrack() {
+      setSong(currentIndex + 1);
+    }
+
     async function play() {
       try {
         await audio.play();
@@ -147,48 +155,55 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function syncMediaSession() {
-      if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: songs[currentIndex].name,
-          artist: songs[currentIndex].artist,
-          album: document.title,
-          artwork: coverUrl ? [{ src: coverUrl, sizes: "512x512", type: "image/jpeg" }] : []
-        });
-        const handlers = {
-          play,
-          pause,
-          previoustrack: () => setSong(currentIndex - 1),
-          nexttrack: () => setSong(currentIndex + 1),
-          seekbackward: details => {
-            audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset || 10));
-          },
-          seekforward: details => {
-            const duration = audio.duration;
-            const nextTime = audio.currentTime + (details.seekOffset || 10);
-            audio.currentTime = Number.isFinite(duration) ? Math.min(duration, nextTime) : nextTime;
-          },
-          seekto: details => {
-            if (Number.isFinite(details.seekTime)) audio.currentTime = details.seekTime;
-          }
-        };
-        for (const [action, handler] of Object.entries(handlers)) {
-          try {
-            navigator.mediaSession.setActionHandler(action, handler);
-          } catch (_) {
-            // Ignore actions unsupported by the current browser.
-          }
+      if (!("mediaSession" in navigator)) return;
+
+      const mediaSession = navigator.mediaSession;
+      // Register transport actions independently of MediaMetadata support. Some
+      // mobile browsers expose mediaSession but not the MediaMetadata constructor.
+      const handlers = {
+        play,
+        pause,
+        previoustrack: previousTrack,
+        nexttrack: nextTrack,
+        seekbackward: details => {
+          audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset || 10));
+        },
+        seekforward: details => {
+          const duration = audio.duration;
+          const nextTime = audio.currentTime + (details.seekOffset || 10);
+          audio.currentTime = Number.isFinite(duration) ? Math.min(duration, nextTime) : nextTime;
+        },
+        seekto: details => {
+          if (Number.isFinite(details.seekTime)) audio.currentTime = details.seekTime;
         }
-      } catch (error) {
-        console.warn("Media Session setup failed:", error);
+      };
+      for (const [action, handler] of Object.entries(handlers)) {
+        try {
+          mediaSession.setActionHandler(action, handler);
+        } catch (_) {
+          // Ignore actions unsupported by the current browser.
+        }
+      }
+
+      if (typeof MediaMetadata !== "undefined") {
+        try {
+          mediaSession.metadata = new MediaMetadata({
+            title: songs[currentIndex].name,
+            artist: songs[currentIndex].artist,
+            album: document.title,
+            artwork: coverUrl ? [{ src: coverUrl, sizes: "512x512", type: "image/jpeg" }] : []
+          });
+        } catch (error) {
+          console.warn("Media Session metadata setup failed:", error);
+        }
       }
     }
 
     if (playPauseBtn) {
       playPauseBtn.addEventListener("click", () => audio.paused ? play() : pause());
     }
-    if (prevBtn) prevBtn.addEventListener("click", () => setSong(currentIndex - 1));
-    if (nextBtn) nextBtn.addEventListener("click", () => setSong(currentIndex + 1));
+    if (prevBtn) prevBtn.addEventListener("click", previousTrack);
+    if (nextBtn) nextBtn.addEventListener("click", nextTrack);
     if (scrubBar) {
       scrubBar.addEventListener("click", event => {
         const duration = audio.duration;
@@ -206,18 +221,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     audio.addEventListener("play", () => {
       setPlayButton(true);
       updatePlaybackState("playing");
+      syncMediaSession();
     });
     audio.addEventListener("pause", () => {
       setPlayButton(false);
       updatePlaybackState("paused");
     });
-    audio.addEventListener("ended", () => setSong(currentIndex + 1));
+    audio.addEventListener("ended", nextTrack);
     audio.addEventListener("error", () => {
       setPlayButton(false);
       updatePlaybackState("paused");
       updateTimeDisplay();
     });
 
+    // Register the media controls before playback starts so mobile browsers can
+    // expose previous/next actions in their system media player.
+    syncMediaSession();
     setSong(0, false);
   } catch (error) {
     console.error("Arkive player load failed:", error);
